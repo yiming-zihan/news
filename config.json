@@ -1,0 +1,8 @@
+{
+  "doubao_api_key": "ark-c1e84fd3-aaa0-4ef9-b201-73c549e30566-3a3c7",
+  "doubao_model": "doubao-seed-2-0-pro-260215",
+  "doubao_base_url": "https://ark.cn-beijing.volces.com/api/v3",
+  "coze_api_url": "https://api.coze.cn/open_api/v2/chat",
+  "coze_authorization": "Bearer pat_Ngw3bHl3qpi4ndxUAiVvCwz0CWv2vlPcd5NtwcR9ULeWXEC5FISLgolvZ2lbBcF3",
+  "coze_bot_id": "7620644111070461961"
+}

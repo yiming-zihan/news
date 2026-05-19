@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM回复验证工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .config-badge {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+        
+        .config-badge.configured {
+            background: #4caf50;
+            color: white;
+        }
+        
+        .config-badge.not-configured {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .tab {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+        
+        .tab.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        .tab:hover:not(.active) {
+            background: rgba(255,255,255,0.3);
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+            font-family: inherit;
+        }
+        
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .form-group textarea {
+            resize: vertical;
+            min-height: 150px;
+        }
+        
+        .api-selector {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 10px;
+            margin-top: 15px;
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.3s;
+            border-radius: 26px;
+        }
+        
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        
+        .toggle-switch input:checked + .toggle-slider {
+            background-color: #667eea;
+        }
+        
+        .toggle-switch input:checked + .toggle-slider:before {
+            transform: translateX(24px);
+        }
+        
+        .api-select {
+            flex: 1;
+            padding: 8px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            background: white;
+        }
+        
+        .api-select:disabled {
+            background: #f0f0f0;
+            cursor: not-allowed;
+        }
+        
+        .file-upload {
+            border: 2px dashed #e0e0e0;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+        
+        .file-upload:hover {
+            border-color: #667eea;
+            background: #f5f5ff;
+        }
+        
+        .file-upload.dragover {
+            border-color: #667eea;
+            background: #e8e8ff;
+            transform: scale(1.02);
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: #e0e0e0;
+            color: #333;
+            box-shadow: none;
+        }
+        
+        .btn-secondary:hover {
+            background: #d0d0d0;
+            box-shadow: none;
+        }
+        
+        .result-card {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 10px;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        .result-card.pass {
+            background: #e8f5e9;
+            border-left: 5px solid #4caf50;
+        }
+        
+        .result-card.fail {
+            background: #ffebee;
+            border-left: 5px solid #f44336;
+        }
+        
+        .result-card.error {
+            background: #fff3e0;
+            border-left: 5px solid #ff9800;
+        }
+        
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .result-score {
+            font-size: 1.5rem;
+            font-weight: bold;
+            padding: 8px 20px;
+            border-radius: 20px;
+        }
+        
+        .result-score.pass {
+            background: #4caf50;
+            color: white;
+        }
+        
+        .result-score.fail {
+            background: #f44336;
+            color: white;
+        }
+        
+        .result-method {
+            font-size: 0.85rem;
+            padding: 4px 10px;
+            background: #e0e0e0;
+            border-radius: 10px;
+        }
+        
+        .result-reason {
+            color: #666;
+            line-height: 1.6;
+        }
+        
+        .result-errors {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(0,0,0,0.1);
+            color: #c62828;
+        }
+        
+        .result-original {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(0,0,0,0.1);
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .news-titles {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(0,0,0,0.1);
+        }
+        
+        .news-titles ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .news-titles li {
+            padding: 8px 12px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 5px;
+            margin-bottom: 5px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+        }
+        
+        .stat-card .number {
+            font-size: 2rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .label {
+            opacity: 0.9;
+            font-size: 0.9rem;
+        }
+        
+        .table-container {
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+        }
+        
+        tr:hover {
+            background: #f5f5f5;
+        }
+        
+        .score-badge {
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .score-badge.pass {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+        
+        .score-badge.fail {
+            background: #ffebee;
+            color: #c62828;
+        }
+        
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: #667eea;
+        }
+        
+        .loading::after {
+            content: '';
+            width: 20px;
+            height: 20px;
+            border: 2px solid #667eea;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .success-message {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .progress-container {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f5f5f5;
+            border-radius: 10px;
+        }
+        
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #81c784);
+            transition: width 0.3s ease;
+            border-radius: 15px;
+        }
+        
+        .progress-text {
+            text-align: center;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .debug-output {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            max-height: 400px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+        
+        .debug-line {
+            padding: 3px 0;
+            border-bottom: 1px solid #333;
+        }
+        
+        .debug-line.error {
+            color: #f48771;
+        }
+        
+        .debug-line.success {
+            color: #89d185;
+            font-weight: bold;
+        }
+        
+        .history-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .history-item {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .history-item:hover {
+            background: #f5f5f5;
+        }
+        
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        
+        .config-section {
+            background: #fafafa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .config-section h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        
+        .config-info {
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>LLM回复验证工具</h1>
+            <p>验证新闻总结类回答的准确性和时效性</p>
+            <span id="configBadge" class="config-badge not-configured">豆包API未配置</span>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('single')">单条验证</button>
+            <button class="tab" onclick="showTab('batch')">批量验证</button>
+            <button class="tab" onclick="showTab('config')">API配置</button>
+            <button class="tab" onclick="showTab('history')">历史记录</button>
+        </div>
+        
+        <!-- 单条验证 -->
+        <div id="single" class="card">
+            <h2 style="margin-bottom: 20px; color: #333;">单条验证</h2>
+            
+            <div class="form-group">
+                <label for="query">Query（问题）</label>
+                <input type="text" id="query" placeholder="请输入问题，例如：今天有什么新闻？">
+            </div>
+            
+            <div class="form-group">
+                <label for="reply">LLM回复（答案）</label>
+                <textarea id="reply" placeholder="请输入LLM生成的回复内容..."></textarea>
+            </div>
+            
+            <div class="api-selector">
+                <label class="toggle-switch">
+                    <input type="checkbox" id="useApiSingle" onchange="toggleApiSingle()">
+                    <span class="toggle-slider"></span>
+                </label>
+                <select id="apiTypeSingle" class="api-select" disabled>
+                    <option value="doubao">豆包API</option>
+                    <option value="coze">Coze API</option>
+                </select>
+            </div>
+            
+            <button class="btn" onclick="validateSingle()">开始验证</button>
+            
+            <div id="singleResult"></div>
+        </div>
+        
+        <!-- 批量验证 -->
+        <div id="batch" class="card" style="display: none;">
+            <h2 style="margin-bottom: 20px; color: #333;">批量验证</h2>
+            
+            <div class="file-upload" id="fileUpload" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)" onclick="triggerFileInput()">
+                <input type="file" id="fileInput" accept=".xlsx" style="display: none;">
+                <span style="display: block; font-size: 3rem; margin-bottom: 10px;">📁</span>
+                <p style="font-weight: 600; color: #333;" id="uploadText">点击或拖拽Excel文件到此处</p>
+                <p style="font-size: 0.9rem; color: #666; margin-top: 5px;">支持 .xlsx 格式，需包含 Query、实际LLM、最终意图列，仅验证最终意图为 news 的记录</p>
+            </div>
+            
+            <div class="api-selector" style="margin-top: 20px;">
+                <label class="toggle-switch">
+                    <input type="checkbox" id="useApiBatch" onchange="toggleApiBatch()">
+                    <span class="toggle-slider"></span>
+                </label>
+                <select id="apiTypeBatch" class="api-select">
+                    <option value="doubao">豆包API</option>
+                    <option value="coze">Coze API</option>
+                </select>
+            </div>
+            
+            <div style="margin-top: 20px; display: flex; gap: 10px;">
+                <button class="btn" id="startBtn" style="display: none;" onclick="startValidation()">开始验证</button>
+                <button class="btn" id="stopBtn" style="display: none; background: #e74c3c;" onclick="stopValidation()">停止验证</button>
+            </div>
+            
+            <div id="batchStats" style="display: none;">
+                <h3 style="margin: 20px 0; color: #333;">验证统计</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="number" id="statTotal">0</div>
+                        <div class="label">总记录数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number" id="statPass">0</div>
+                        <div class="label">通过</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number" id="statFail">0</div>
+                        <div class="label">失败</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="number" id="statRate">0%</div>
+                        <div class="label">通过率</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 进度条 -->
+            <div class="progress-container" style="margin-top: 15px;">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+                </div>
+                <div class="progress-text" id="progressText">准备就绪</div>
+            </div>
+            
+            <div id="batchResult"></div>
+            
+            <button class="btn" id="downloadBtn" style="display: none; margin-top: 20px;" onclick="downloadResult()">下载验证结果</button>
+        </div>
+        
+        <!-- API配置 -->
+        <div id="config" class="card" style="display: none;">
+            <h2 style="margin-bottom: 20px; color: #333;">API配置</h2>
+            
+            <!-- 豆包API配置 -->
+            <div class="config-section">
+                <h3>豆包API配置</h3>
+                <div class="form-group">
+                    <label for="apiKey">API Key</label>
+                    <input type="text" id="apiKey" placeholder="请输入豆包API Key">
+                </div>
+                <div class="form-group">
+                    <label for="model">Model（资源ID）</label>
+                    <input type="text" id="model" placeholder="请输入模型资源ID，例如：ep-20260515112510-dh4gk">
+                </div>
+                <button class="btn" onclick="saveDoubaoConfig()">保存豆包配置</button>
+                <button class="btn btn-secondary" style="margin-left: 10px;" onclick="checkDoubaoConfig()">检查豆包配置</button>
+                <div id="doubaoConfigMessage"></div>
+            </div>
+            
+            <!-- Coze API配置 -->
+            <div class="config-section">
+                <h3>Coze API配置</h3>
+                <div class="form-group">
+                    <label for="cozeApiUrl">API URL</label>
+                    <input type="text" id="cozeApiUrl" placeholder="请输入Coze API URL，例如：https://api.coze.cn/v3/chat">
+                </div>
+                <div class="form-group">
+                    <label for="cozeAuth">Authorization (PAT)</label>
+                    <input type="password" id="cozeAuth" placeholder="请输入Coze PAT，例如：pat_xxx">
+                </div>
+                <div class="form-group">
+                    <label for="cozeBotId">Bot ID</label>
+                    <input type="text" id="cozeBotId" placeholder="请输入Bot ID，例如：7620644111070461961">
+                </div>
+                <button class="btn" onclick="saveCozeConfig()">保存Coze配置</button>
+                <button class="btn btn-secondary" style="margin-left: 10px;" onclick="checkCozeConfig()">检查Coze配置</button>
+                <div id="cozeConfigMessage"></div>
+            </div>
+            
+            <div class="config-info">
+                <p><strong>豆包API配置说明：</strong></p>
+                <p>1. 访问 <a href="https://console.volcengine.com/ark" target="_blank">火山引擎控制台 - 方舟</a></p>
+                <p>2. 注册并创建模型</p>
+                <p>3. 获得API Key和模型资源ID（ep-开头）</p>
+                
+                <p style="margin-top: 20px;"><strong>Coze API配置说明：</strong></p>
+                <p>1. 访问 <a href="https://www.coze.cn" target="_blank">Coze平台</a></p>
+                <p>2. 创建Bot并获取Bot ID</p>
+                <p>3. 在个人设置中获取Personal Access Token (PAT)</p>
+            </div>
+        </div>
+        
+        <!-- 历史记录 -->
+        <div id="history" class="card" style="display: none;">
+            <h2 style="margin-bottom: 20px; color: #333;">历史记录</h2>
+            <div id="historyList" class="history-list"></div>
+            <div id="historyEmpty" style="text-align: center; color: #999; padding: 40px;">暂无历史记录</div>
+        </div>
+    </div>
+
+    <script>
+        let currentOutputPath = '';
+        let doubaoConfigured = false;
+        let cozeConfigured = false;
+        
+        function showTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.card').forEach(c => c.style.display = 'none');
+            
+            document.querySelector(`.tab:nth-child(${['single', 'batch', 'config', 'history'].indexOf(tabName) + 1})`).classList.add('active');
+            document.getElementById(tabName).style.display = 'block';
+            
+            if (tabName === 'history') {
+                loadHistory();
+            }
+        }
+        
+        function checkApiConfig() {
+            Promise.all([
+                fetch('/api/check_doubao').then(res => res.json()),
+                fetch('/api/check_coze').then(res => res.json())
+            ])
+            .then(([doubaoData, cozeData]) => {
+                doubaoConfigured = doubaoData.configured;
+                cozeConfigured = cozeData.configured;
+                updateConfigUI();
+            });
+        }
+        
+        function checkDoubaoConfig() {
+            fetch('/api/check_doubao')
+            .then(res => res.json())
+            .then(data => {
+                doubaoConfigured = data.configured;
+                const messageDiv = document.getElementById('doubaoConfigMessage');
+                if (doubaoConfigured) {
+                    messageDiv.innerHTML = '<div class="success-message">✅ 豆包API已正确配置</div>';
+                } else {
+                    messageDiv.innerHTML = '<div class="error-message">❌ 豆包API未配置或配置不正确</div>';
+                }
+            });
+        }
+        
+        function checkCozeConfig() {
+            fetch('/api/check_coze')
+            .then(res => res.json())
+            .then(data => {
+                cozeConfigured = data.configured;
+                const messageDiv = document.getElementById('cozeConfigMessage');
+                if (cozeConfigured) {
+                    messageDiv.innerHTML = '<div class="success-message">✅ Coze API已正确配置</div>';
+                } else {
+                    messageDiv.innerHTML = '<div class="error-message">❌ Coze API未配置或配置不正确</div>';
+                }
+            });
+        }
+        
+        function saveDoubaoConfig() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const model = document.getElementById('model').value.trim();
+            
+            if (!apiKey) {
+                alert('请填写豆包API Key');
+                return;
+            }
+            
+            fetch('/api/config_doubao', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ api_key: apiKey, model: model })
+            })
+            .then(res => res.json())
+            .then(data => {
+                const messageDiv = document.getElementById('doubaoConfigMessage');
+                if (data.success && data.configured) {
+                    messageDiv.innerHTML = '<div class="success-message">✅ 豆包API配置保存成功！</div>';
+                    doubaoConfigured = true;
+                    updateConfigUI();
+                } else {
+                    messageDiv.innerHTML = `<div class="error-message">❌ 配置失败: ${data.error || '未知错误'}</div>`;
+                }
+            })
+            .catch(err => {
+                document.getElementById('doubaoConfigMessage').innerHTML = `<div class="error-message">❌ 保存失败: ${err.message}</div>`;
+            });
+        }
+        
+        function saveCozeConfig() {
+            const apiUrl = document.getElementById('cozeApiUrl').value.trim();
+            const authorization = document.getElementById('cozeAuth').value.trim();
+            const botId = document.getElementById('cozeBotId').value.trim();
+            
+            if (!authorization) {
+                alert('请填写Coze Authorization (PAT)');
+                return;
+            }
+            
+            fetch('/api/config_coze', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ 
+                    api_url: apiUrl || 'https://api.coze.cn/v3/chat',
+                    authorization: authorization,
+                    bot_id: botId
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                const messageDiv = document.getElementById('cozeConfigMessage');
+                if (data.success && data.configured) {
+                    messageDiv.innerHTML = '<div class="success-message">✅ Coze API配置保存成功！</div>';
+                    cozeConfigured = true;
+                    updateConfigUI();
+                } else {
+                    messageDiv.innerHTML = `<div class="error-message">❌ 配置失败: ${data.error || '未知错误'}</div>`;
+                }
+            })
+            .catch(err => {
+                document.getElementById('cozeConfigMessage').innerHTML = `<div class="error-message">❌ 保存失败: ${err.message}</div>`;
+            });
+        }
+        
+        function toggleApiSingle() {
+            const useApi = document.getElementById('useApiSingle').checked;
+            const apiSelect = document.getElementById('apiTypeSingle');
+            apiSelect.disabled = !useApi;
+        }
+        
+        function toggleApiBatch() {
+            const useApi = document.getElementById('useApiBatch').checked;
+            const apiSelect = document.getElementById('apiTypeBatch');
+            apiSelect.disabled = !useApi;
+        }
+        
+        function updateConfigUI() {
+            const badge = document.getElementById('configBadge');
+            const useApiSingle = document.getElementById('useApiSingle');
+            const useApiBatch = document.getElementById('useApiBatch');
+            const apiTypeSingle = document.getElementById('apiTypeSingle');
+            const apiTypeBatch = document.getElementById('apiTypeBatch');
+            
+            let statusText = '';
+            if (doubaoConfigured && cozeConfigured) {
+                statusText = '豆包API和Coze API已配置';
+            } else if (doubaoConfigured) {
+                statusText = '豆包API已配置';
+            } else if (cozeConfigured) {
+                statusText = 'Coze API已配置';
+            } else {
+                statusText = 'API未配置';
+            }
+            
+            badge.textContent = statusText;
+            
+            if (doubaoConfigured || cozeConfigured) {
+                badge.className = 'config-badge configured';
+                useApiSingle.checked = true;
+                useApiBatch.checked = true;
+                apiTypeSingle.disabled = false;
+                apiTypeBatch.disabled = false;
+                
+                // 设置默认选项
+                if (doubaoConfigured) {
+                    apiTypeSingle.value = 'doubao';
+                    apiTypeBatch.value = 'doubao';
+                } else {
+                    apiTypeSingle.value = 'coze';
+                    apiTypeBatch.value = 'coze';
+                }
+            } else {
+                badge.className = 'config-badge not-configured';
+                useApiSingle.checked = false;
+                useApiBatch.checked = false;
+                apiTypeSingle.disabled = true;
+                apiTypeBatch.disabled = true;
+            }
+        }
+        
+        function validateSingle() {
+            const query = document.getElementById('query').value.trim();
+            const reply = document.getElementById('reply').value;
+            const useApi = document.getElementById('useApiSingle').checked;
+            const apiType = document.getElementById('apiTypeSingle').value;
+            
+            if (!query) {
+                alert('请输入Query（问题）');
+                return;
+            }
+            
+            // 检查是否有API可用
+            if (!useApi || (!doubaoConfigured && apiType === 'doubao') || (!cozeConfigured && apiType === 'coze')) {
+                alert('请先在"API配置"页面配置API，才能进行验证');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('singleResult');
+            resultDiv.innerHTML = '<div class="loading">正在验证...</div>';
+            
+            fetch('/api/validate_single', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ 
+                    query, 
+                    reply, 
+                    use_api: useApi,
+                    api_type: apiType
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    resultDiv.innerHTML = `
+                        <div class="result-card error">
+                            <div class="result-header">
+                                <span>验证失败</span>
+                            </div>
+                            <div class="result-reason">${data.error}</div>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                const scoreLabel = data.score;
+                const scoreClass = scoreLabel >= 3 ? 'pass' : 'fail';
+                
+                const newsTitlesHtml = data.news_titles && data.news_titles.length > 0
+                    ? `<div class="news-titles"><strong>提取的新闻标题:</strong><ul>${data.news_titles.map(t => `<li>${t}</li>`).join('')}</ul></div>`
+                    : '';
+                
+                const originalHtml = data.original_result
+                    ? `<div class="result-original"><strong>豆包原始回复:</strong><br>${data.original_result}</div>`
+                    : '';
+                
+                const methodHtml = data.method
+                    ? `<span class="result-method">验证方式: ${data.method === 'doubao' ? '豆包API' : (data.method === 'coze' ? 'Coze API' : '本地规则')}</span>`
+                    : '';
+                
+                resultDiv.innerHTML = `
+                    <div class="result-card ${scoreClass}">
+                        <div class="result-header">
+                            <span>验证结果</span>
+                            <div style="display: flex; gap: 10px;">
+                                ${methodHtml}
+                                <span class="result-score ${scoreClass}">${scoreLabel}分</span>
+                                <span class="result-score ${scoreClass}">${data.result || (scoreLabel >= 3 ? 'Pass' : 'Fail')}</span>
+                            </div>
+                        </div>
+                        <div class="result-reason"><strong>评分理由:</strong> ${data.reason}</div>
+                        ${newsTitlesHtml}
+                        ${originalHtml}
+                    </div>
+                `;
+            })
+            .catch(err => {
+                resultDiv.innerHTML = `<div class="error-message">验证失败: ${err.message}</div>`;
+            });
+        }
+        
+        function triggerFileInput() {
+            document.getElementById('fileInput').click();
+        }
+        
+        function handleDragOver(e) {
+            e.preventDefault();
+            document.getElementById('fileUpload').classList.add('dragover');
+        }
+        
+        function handleDragLeave(e) {
+            e.preventDefault();
+            document.getElementById('fileUpload').classList.remove('dragover');
+        }
+        
+        let currentFile = null;
+        let isProcessing = false;
+        let shouldStop = false;
+        
+        function handleDrop(e) {
+            e.preventDefault();
+            document.getElementById('fileUpload').classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                selectFile(files[0]);
+            }
+        }
+        
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                selectFile(e.target.files[0]);
+            }
+        });
+        
+        function selectFile(file) {
+            if (!file.name.endsWith('.xlsx')) {
+                alert('请上传Excel文件（.xlsx格式）');
+                return;
+            }
+            
+            currentFile = file;
+            document.getElementById('uploadText').textContent = `已选择文件: ${file.name}`;
+            document.getElementById('startBtn').style.display = 'block';
+            document.getElementById('stopBtn').style.display = 'none';
+            document.getElementById('downloadBtn').style.display = 'none';
+            document.getElementById('batchStats').style.display = 'none';
+            document.getElementById('batchResult').innerHTML = '';
+        }
+        
+        function startValidation() {
+            if (!currentFile) {
+                alert('请先选择文件');
+                return;
+            }
+            
+            const useApi = document.getElementById('useApiBatch').checked;
+            const apiType = document.getElementById('apiTypeBatch').value;
+            
+            // 检查是否有API可用
+            if (!useApi || (!doubaoConfigured && apiType === 'doubao') || (!cozeConfigured && apiType === 'coze')) {
+                alert('请先在"API配置"页面配置API，才能进行验证');
+                return;
+            }
+            
+            isProcessing = true;
+            shouldStop = false;
+            
+            // 显示进度区域
+            document.getElementById('batchStats').style.display = 'block';
+            document.getElementById('downloadBtn').style.display = 'none';
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('stopBtn').style.display = 'block'; // 一直显示停止按钮
+            
+            // 清空并初始化debug输出区域
+            let batchResult = document.getElementById('batchResult');
+            batchResult.innerHTML = '';
+            
+            // 创建debug输出容器并设置样式
+            const debugOutput = document.createElement('div');
+            debugOutput.id = 'debugOutput';
+            debugOutput.className = 'debug-output';
+            debugOutput.style.maxHeight = '600px';
+            debugOutput.style.overflowY = 'auto';
+            debugOutput.style.border = '1px solid #ccc';
+            debugOutput.style.padding = '10px';
+            debugOutput.style.backgroundColor = '#1e1e1e';
+            debugOutput.style.color = '#fff';
+            debugOutput.style.fontFamily = 'monospace';
+            debugOutput.style.fontSize = '12px';
+            debugOutput.style.lineHeight = '1.5';
+            
+            batchResult.appendChild(debugOutput);
+            
+            // 定义debug输出函数
+            function addDebugLine(type, message) {
+                const line = document.createElement('div');
+                line.className = 'debug-line';
+                line.style.marginBottom = '4px';
+                
+                const timestamp = new Date().toLocaleTimeString('zh-CN', {hour12: false});
+                
+                switch(type) {
+                    case 'INFO':
+                        line.style.color = '#569cd6';
+                        line.textContent = `[${timestamp}] ℹ️ ${message}`;
+                        break;
+                    case 'PROGRESS':
+                        line.style.color = '#4ec9b0';
+                        line.style.fontWeight = 'bold';
+                        line.textContent = `[${timestamp}] 📝 ${message}`;
+                        break;
+                    case 'ERROR':
+                        line.style.color = '#f48771';
+                        line.style.fontWeight = 'bold';
+                        line.textContent = `[${timestamp}] ❌ ${message}`;
+                        break;
+                    case 'SUCCESS':
+                        line.style.color = '#89d185';
+                        line.style.fontWeight = 'bold';
+                        line.textContent = `[${timestamp}] ✅ ${message}`;
+                        break;
+                    default:
+                        line.textContent = `[${timestamp}] ${message}`;
+                }
+                
+                debugOutput.appendChild(line);
+                debugOutput.scrollTop = debugOutput.scrollHeight;
+                
+                while (debugOutput.children.length > 500) {
+                    debugOutput.removeChild(debugOutput.firstChild);
+                }
+            }
+            
+            // 添加初始信息
+            addDebugLine('INFO', '🚀 开始验证流程...');
+            addDebugLine('INFO', '📁 正在上传文件: ' + currentFile.name);
+            const apiName = apiType === 'doubao' ? '豆包API' : 'Coze API';
+            addDebugLine('INFO', `🤖 使用${apiName}进行验证`);
+            
+            let resultsData = []; // 存储验证结果
+            
+            const formData = new FormData();
+            formData.append('file', currentFile);
+            formData.append('use_api', useApi ? 'true' : 'false');
+            formData.append('api_type', apiType);
+            
+            // 使用流式API实时显示进度
+            fetch('/api/validate_stream', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                
+                reader.read().then(function processResult(result) {
+                    if (result.done) {
+                        addDebugLine('INFO', '📡 响应结束');
+                        return;
+                    }
+                    
+                    const chunk = decoder.decode(result.value);
+                    const lines = chunk.split('\n');
+                    
+                    lines.forEach(line => {
+                        if (line.startsWith('data: ')) {
+                            const jsonStr = line.substring(6);
+                            try {
+                                const data = JSON.parse(jsonStr);
+                                
+                                switch(data.type) {
+                                    case 'info':
+                                        addDebugLine('INFO', data.message);
+                                        break;
+                                    case 'progress':
+                                        addDebugLine('PROGRESS', `第${data.current}条验证开始：${data.query} | 验证结果：${data.score}`);
+                                        // 更新进度条
+                                        const progressBar = document.getElementById('progressFill');
+                                        const progressText = document.getElementById('progressText');
+                                        if (progressBar) progressBar.style.width = `${data.progress}%`;
+                                        if (progressText) progressText.textContent = `验证中... ${data.current}/${data.total}`;
+                                        // 更新统计数据
+                                        const statTotal = document.getElementById('statTotal');
+                                        const statPass = document.getElementById('statPass');
+                                        const statFail = document.getElementById('statFail');
+                                        const statRate = document.getElementById('statRate');
+                                        if (statTotal) statTotal.textContent = data.total;
+                                        if (statPass) statPass.textContent = data.pass_count || 0;
+                                        if (statFail) statFail.textContent = data.fail_count || 0;
+                                        const pass_rate = data.total > 0 ? Math.round(((data.pass_count || 0) / data.total) * 100) : 0;
+                                        if (statRate) statRate.textContent = `${pass_rate}%`;
+                                        // 输出调试信息
+                                        console.log(`[实时统计] 通过=${data.pass_count || 0}, 失败=${data.fail_count || 0}, 进度=${data.progress}%`);
+                                        break;
+                                    case 'error':
+                                        addDebugLine('ERROR', data.message);
+                                        break;
+                                    case 'complete':
+                                        addDebugLine('SUCCESS', '\n🎉 验证完成！');
+                                        addDebugLine('SUCCESS', `📊 总计: ${data.stats.total}`);
+                                        addDebugLine('SUCCESS', `✅ 通过: ${data.stats.pass} (${data.stats.pass_rate}%)`);
+                                        addDebugLine('SUCCESS', `❌ 失败: ${data.stats.fail}`);
+                                        addDebugLine('SUCCESS', `📋 NA: ${data.stats.na} (主意图错误)`);
+                                        addDebugLine('SUCCESS', `📁 输出文件: ${data.output_path}`);
+                                        
+                                        document.getElementById('statTotal').textContent = data.stats.total;
+                                        document.getElementById('statPass').textContent = data.stats.pass;
+                                        document.getElementById('statFail').textContent = data.stats.fail;
+                                        document.getElementById('statRate').textContent = `${data.stats.pass_rate}%`;
+                                        
+                                        currentOutputPath = data.output_path;
+                                        document.getElementById('downloadBtn').style.display = 'block';
+                                        document.getElementById('stopBtn').style.display = 'none';
+                                        document.getElementById('progressFill').style.width = '100%';
+                                        document.getElementById('progressText').textContent = '验证完成！';
+                                        isProcessing = false;
+                                        break;
+                                }
+                            } catch (e) {
+                                // 忽略解析错误
+                            }
+                        }
+                    });
+                    
+                    reader.read().then(processResult);
+                });
+            })
+            .catch(err => {
+                addDebugLine('ERROR', '请求失败: ' + err.message);
+                document.getElementById('stopBtn').style.display = 'none';
+                isProcessing = false;
+            });
+        }
+        
+        function stopValidation() {
+            if (!isProcessing) {
+                return;
+            }
+            shouldStop = true;
+            document.getElementById('stopBtn').style.display = 'none';
+            
+            // 请求停止
+            fetch('/api/stop_validation', {
+                method: 'POST'
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success && data.output_path) {
+                    currentOutputPath = data.output_path;
+                    document.getElementById('downloadBtn').style.display = 'block';
+                }
+            })
+            .catch(err => {
+                console.error('停止失败:', err);
+            });
+        }
+        
+        function downloadResult() {
+            if (!currentOutputPath) return;
+            window.location.href = `/output/${currentOutputPath}`;
+        }
+        
+        function saveConfig() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const model = document.getElementById('model').value.trim();
+            
+            if (!apiKey) {
+                alert('请填写API Key');
+                return;
+            }
+            
+            fetch('/api/config_doubao', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ api_key: apiKey, model: model })
+            })
+            .then(res => res.json())
+            .then(data => {
+                const messageDiv = document.getElementById('configMessage');
+                if (data.success && data.configured) {
+                    messageDiv.innerHTML = '<div class="success-message">配置保存成功！豆包API已配置</div>';
+                    doubaoConfigured = true;
+                    updateConfigUI();
+                } else {
+                    messageDiv.innerHTML = `<div class="error-message">配置失败: ${data.error || '未知错误'}</div>`;
+                }
+            })
+            .catch(err => {
+                document.getElementById('configMessage').innerHTML = `<div class="error-message">保存失败: ${err.message}</div>`;
+            });
+        }
+        
+        function checkConfig() {
+            checkDoubaoConfig();
+            const messageDiv = document.getElementById('configMessage');
+            if (doubaoConfigured) {
+                messageDiv.innerHTML = '<div class="success-message">豆包API已正确配置</div>';
+            } else {
+                messageDiv.innerHTML = '<div class="error-message">豆包API未配置或配置不正确</div>';
+            }
+        }
+        
+        function loadHistory() {
+            fetch('/api/get_history')
+            .then(res => res.json())
+            .then(data => {
+                const list = document.getElementById('historyList');
+                const empty = document.getElementById('historyEmpty');
+                
+                if (data.files && data.files.length > 0) {
+                    list.innerHTML = data.files.map(f => `
+                        <div class="history-item" onclick="downloadFile('${f.path}')">
+                            <span>${f.name}</span>
+                            <span style="color: #999; font-size: 0.8rem;">${formatTime(f.time)}</span>
+                        </div>
+                    `).join('');
+                    empty.style.display = 'none';
+                } else {
+                    list.innerHTML = '';
+                    empty.style.display = 'block';
+                }
+            });
+        }
+        
+        function downloadFile(filename) {
+            window.location.href = `/output/${filename}`;
+        }
+        
+        function formatTime(timestamp) {
+            const date = new Date(timestamp * 1000);
+            return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+        }
+        
+        function loadConfig() {
+            Promise.all([
+                fetch('/api/get_config'),
+                fetch('/api/get_coze_config')
+            ])
+            .then(([doubaoRes, cozeRes]) => {
+                return Promise.all([doubaoRes.json(), cozeRes.json()]);
+            })
+            .then(([doubaoData, cozeData]) => {
+                if (doubaoData.success) {
+                    document.getElementById('apiKey').value = doubaoData.api_key;
+                    document.getElementById('model').value = doubaoData.model;
+                }
+                
+                if (cozeData.success) {
+                    document.getElementById('cozeApiUrl').value = cozeData.api_url || '';
+                    document.getElementById('cozeAuth').value = cozeData.authorization || '';
+                    document.getElementById('cozeBotId').value = cozeData.bot_id || '';
+                }
+            });
+        }
+        
+        checkApiConfig();
+        loadConfig();
+    </script>
+</body>
+</html>
